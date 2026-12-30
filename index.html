@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>لعبة حفار اللغة العربية</title>
+<style>
+*{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
+body{margin:0;background:#120b06;color:#fff;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;touch-action:none}
+#hud{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;padding:5px;background:#3a4440;border-bottom:4px solid #222;font-size:13px}
+#hud span{background:#000;color:#ffe9a8;border-radius:6px;padding:4px 7px}
+button{border:0;border-radius:12px;background:#ffc226;color:#3b1d00;font-weight:bold;font-size:17px;padding:10px 16px;box-shadow:0 4px 0 #a5650a;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:none}
+#hud button{font-size:13px;padding:4px 9px}
+#wrap{flex:1;min-height:0;display:flex;justify-content:center}
+canvas{width:100%;height:100%}
+#pad{display:grid;direction:ltr;grid-template-columns:repeat(3,58px);gap:5px;justify-content:center;padding:6px}
+#modal{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;padding:12px}
+#box{background:#2b1a0e;border:5px solid #8a8d91;border-radius:22px;padding:18px;width:min(520px,100%);max-height:95%;overflow:auto;text-align:center;touch-action:pan-y}
+h1{color:#ffc226;font-size:32px;margin:6px;text-shadow:0 4px 0 #7a3b00}
+p{line-height:1.8;font-size:17px;margin:8px}
+#box button{display:block;width:100%;margin:10px 0}
+#box button.ok{background:#52d66b}
+#box button.no{background:#ff7b6b}
+textarea{width:100%;height:130px;direction:rtl}
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<div id="pad"><i></i><button data-d="0,-1">▲</button><i></i><button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button></div>
+<div id="modal"><div id="box"></div></div>
+<script>
+const SAMPLES=`ما مرادف (ماهر)؟|بارع|كسول|بطيء
+ما مضاد (قليلة)؟|كثيرة|صغيرة|خفيفة
+ما جمع (جميلة)؟|جميلات|جميلان|جميل
+ما مرادف (مؤدب)؟|مهذب|مشاغب|سريع
+ما مضاد (الكذب)؟|الصدق|الغش|الخداع
+ما جمع (اليوم)؟|الأيام|اليومان|يومي
+ما مرادف (صحا)؟|استيقظ|نام|جلس
+ما مضاد (عبس)؟|ابتسم|غضب|حزن
+ما مرادف (اللازمة)؟|الضرورية|القديمة|البعيدة
+ما جمع (الطعام)؟|الأطعمة|المطاعم|الطعامان
+ما مرادف (نافعة)؟|مفيدة|ضارة|صعبة
+ما مضاد (الحزن)؟|السرور|البكاء|التعب
+ما جمع (السن)؟|الأسنان|السنان|المسن
+ما مرادف (يضر)؟|يؤذي|ينفع|يلعب
+ما مضاد (قصيرة)؟|طويلة|صغيرة|ضيقة
+ما مفرد (الأعين)؟|العين|العينان|العيون
+ما مرادف (يقص)؟|يحكي|يسمع|يرسم
+ما مضاد (أتى)؟|ذهب|حضر|جاء
+ما مفرد (العطلات)؟|العطلة|العطلتان|العامل
+ما مرادف (مفيدة)؟|نافعة|مؤذية|مملة
+ما مضاد (ضعيف)؟|قوي|مريض|صغير
+ما مضاد (الممل)؟|الممتع|الصعب|الطويل
+ما جمع (التلميذ)؟|التلاميذ|التلميذان|التلميذة
+ما مرادف (سقط)؟|وقع|قام|طار
+ما جمع (الحصة)؟|الحصص|الحصتان|الحصان
+ما مرادف (أعاون)؟|أساعد|أعاند|ألعب
+ما مضاد (الصغار)؟|الكبار|الأطفال|القصار
+ما مفرد (الصغار)؟|الصغير|الصغيران|الصغرى
+ما مرادف (حكى)؟|قص|سكت|كتب
+ما مضاد (تكرهك)؟|تحبك|تتركك|تغضبك
+ما جمع (حلم)؟|أحلام|حلمان|حليم
+ما مرادف (جهزت)؟|أعدت|تركت|نسيت
+ما جمع (فاكهة)؟|فواكه|فاكهتان|فكاهة
+ما مرادف (مفيدة للصحة)؟|صحي|ضار|متعب
+ما مفرد (الأبطال)؟|البطل|البطلان|البطولة
+ما مرادف (متوجعا)؟|متألما|مسرورا|نشيطا
+ما مضاد (الأمس)؟|اليوم|البارحة|الماضي
+ما جمع (فترة)؟|فترات|فترتان|فتاة
+ما مرادف (نجاحي)؟|تفوقي|تعبي|رسوبي
+ما جمع (الكرسي)؟|الكراسي|الكرسيان|الكراسة
+ما مرادف (تنظم)؟|ترتب|تبعثر|تكسر
+ما مضاد (الحرب)؟|السلام|القتال|المعركة
+ما جمع (الوقت)؟|الأوقات|الوقتان|المواقيت
+أي كلمتين لهما نفس النهاية؟|مؤدب، مهذب|مدرسة، قلم|كتاب، بيت
+أي كلمتين لهما نفس النهاية؟|البكور، السرور|الصباح، المدرسة|العلم، الكتاب
+أي كلمتين لهما نفس النهاية؟|قوي، ذكي|قوي، شجاع|ذكي، ماهر
+أي كلمتين لهما نفس النهاية؟|الكرام، السلام|الكرام، الطريق|السلام، المدرسة
+أي كلمتين لهما نفس النهاية؟|الأسنان، المكان|الأسنان، المعجون|المكان، الشارع
+أي كلمتين لهما نفس النهاية؟|النظام، السلام|النظام، المدرسة|السلام، الوطن
+___ طفل مؤدب|هذا|هذه|هؤلاء
+___ بنت جميلة|هذه|هذا|هذان
+___ طبيبتان ماهرتان|هاتان|هذان|هؤلاء
+___ طبيبان ماهران|هذان|هاتان|هذا
+___ أطفال أذكياء|هؤلاء|هذا|هذان
+___ كتب مفيدة|هذه|هذا|هاتان
+___ طائرة تحلق في السماء|تلك|ذلك|هؤلاء
+___ أسماك ملونة|تلك|ذلك|هذان
+___ قمر ساطع|ذلك|تلك|هاتان
+___ سفينة ضخمة|تلك|ذلك|هذان
+تتفتح الأزهار ___|ربيعًا|تحتَ|داخلَ
+تشرق الشمس ___|صباحًا|ليلًا|مساءً
+القلم ___ المقلمة|داخل|متى|ثم
+وضعت الأم الطعام ___ الثلاجة|داخل|عن|متى
+النادي ___ أذهب إليه جميل|الذي|التي|هذه
+حضرت الحفلة ___ أقيمت للمتفوقين|التي|الذي|ذلك
+أكمل بأسلوب نهي: ___|لا تقطف الأزهار|اقطف الأزهار|ما أجمل الأزهار!
+أكمل بأسلوب أمر: ___ إلى مدرستك مبكرًا|اذهب|لا تذهب|هل تذهب
+اطلب من زميلك عدم الإسراف في المياه|لا تسرف في المياه|أسرف في المياه|هل تسرف في المياه؟
+اطلب من زميلك غسل أسنانه كل يوم|اغسل أسنانك كل يوم|لا تغسل أسنانك|غسل أسنانه أمس
+(يا سمير، أخلص في عملك) «أخلص» أسلوب|أمر|نهي|استفهام
+(أشاهد التلفاز مساءً) كلمة (مساءً)|ظرف زمان|ظرف مكان|اسم إشارة
+(ذلك العصفور فوق الشجرة) كلمة (ذلك)|اسم إشارة|اسم موصول|ظرف مكان
+(الطالب الذي فاز متفوق) كلمة (الذي)|اسم موصول|اسم إشارة|ظرف زمان
+حوّل للمثنى: التلميذ في المكتبة|التلميذان في المكتبة|التلاميذ في المكتبة|التلميذة في المكتبة
+صوّب الكلمة الأولى الخطأ في: هذان زميلة جديدة|هذه|هذا|هاتان
+صوّب الكلمة الأولى الخطأ في: هؤلاء الكتب مفيدة|هذه|هذا|هذان
+صوّب الكلمة الأولى الخطأ في: هذه ميدان واسع|هذا|هاتان|هؤلاء
+صوّب الكلمة الأولى الخطأ في: هاتان الملعبان جاهزان|هذان|هذه|هذا
+صوّب الكلمة الأولى الخطأ في: تلك حوت يسبح بعيدًا|ذلك|هذه|هاتان
+صوّب الكلمة الأولى الخطأ في: هؤلاء سيارات سريعة|تلك|ذلك|هذان
+صوّب الكلمة الأولى الخطأ في: ذلك سحابة مرتفعة|تلك|هذا|هذان
+صوّب الاسم الموصول: الكتاب التي قرأته مفيد|الذي|اللتان|هذه
+صوّب الاسم الموصول: هذه الطبيبة الذي تعالج أمي|التي|اللذان|ذلك
+اختر: ___ الدرس يا أمير|اقرأ|قرأ|تقرأ
+اختر: ___ أسنانك يا مريم|اغسلي|تغسل|اغسل
+اختر: لا ___ بالكرة يا محمد|تلعب|تلعبي|العب
+اختر: لا ___ على الجدران يا مها|تكتبي|تكتب|اكتبي
+اللعبة ___ الصندوق|داخل|متى|ثم
+أستيقظ من النوم ___|صباحًا|فوقَ|داخلَ
+ادمج: الث / ثَ / لا / جَ / ةُ|الثلاجة (لام شمسية)|الثلاجة (لام قمرية)|ثلاجة (بلا لام)
+ادمج: ال / أرْ / نَ / بُ|الأرنب (لام قمرية)|الأرنب (لام شمسية)|أرنب (بلا لام)
+ادمج: الـ / كو / كـ / ب|الكوكب (لام قمرية)|الكوكب (لام شمسية)|الكواكب (لام شمسية)
+ادمج: الصـ / صـ / غي / رُ|الصغير (لام شمسية)|الصغير (لام قمرية)|السغير (لام شمسية)
+ادمج: النـ / نـ / سيـ / م|النسيم (لام شمسية)|النسيم (لام قمرية)|النسم (لام شمسية)
+ادمج: الـ / حـ / ديـ / قـ / ة|الحديقة (لام قمرية)|الحديقة (لام شمسية)|الحضيقة (لام قمرية)
+ادمج: السـ / مـ / ما / ءُ|السماء (لام شمسية)|السماء (لام قمرية)|الأسماء (لام شمسية)
+ادمج: السـ / سـ / ري / ر|السرير|السرور|الصرير
+ادمج: حـ / قو / ل|حقول|حلول|عقول
+ادمج: مـ / تـ / أ / خـ / ر|متأخر|متأثر|متأخرة
+أدخل (أل) على (أرنب)، ما الصحيح؟|الأرنب: لام قمرية|الأرنب: لام شمسية|لأرنب: لام قمرية
+أدخل (أل) على (زهر)، ما الصحيح؟|الزهر: لام شمسية|الزهر: لام قمرية|لزهر: لام شمسية
+نوع اللام في (الأرض)|لام قمرية|لام شمسية|لا توجد لام
+نوع اللام في (الشمس)|لام شمسية|لام قمرية|لا توجد لام
+حلل إلى مقاطع: الحديقة|الـ / حَـ / ديـ / قَـ / ةُ|الحد / يقة|الـ / حديقة
+حلل: الأمهات|الأ / مـ / ها / ت (لام قمرية)|الأ / مـ / ها / ت (لام شمسية)|الأم / هات (لام قمرية)
+حلل: النادي|النـ / نا / دي (لام شمسية)|النـ / نا / دي (لام قمرية)|النا / دي (بلا لام)
+حلل: الدجاج|الد / جا / ج|الدج / اج|ا / لدجا / ج
+حلل: الفواكه|ال / فـ / وا / كـ / ه|الفو / اكه|ال / فوا / كه
+أي جملة صحيحة؟|زرت حديقة الحيوان|زرت حضيقة الحيوان|زرت حديكة الحيوان
+أي جملة صحيحة؟|الطفل المهذب يرتب المكان|الطفل المهزب يرتب المكان|التفل المهذب يرتب المكان
+أي جملة صحيحة؟|الرياضة مفيدة للجسم|الرياظة مفيدة للجسم|الرياضه مفيده للجسم
+أي جملة صحيحة؟|نأكل طعامًا صحيًا ليكون جسدنا قويًا|نأكل طعامًا سحيًا ليكون جسدنا قويًا|نأكل طعامًا صحيًا ليكون جسدنا كويًا
+أي جملة صحيحة؟|يحب الناس الطفل المؤدب|يحب الناس التفل المؤدب|يحب الناس الطفل المؤدپ
+أي جملة صحيحة؟|أغلق الصنبور بعد غسل يديك|أغلق السنبور بعد غسل يديك|أغلق الصنبور بعد قسل يديك
+أي جملة صحيحة؟|أمسك أبي الصنارة|أمسك أبي السنارة|أمسك أبي الصناره
+أكمل: أجاب الطالب ___ السؤال|عن|بـ|إلى
+أكمل: أحب من الفاكهة ___|التفاح|الكرسي|القلم
+أكمل: ___ تفيد العقل|القراءة|الغضب|الكسل`.split('\n');
+const parse=l=>{const p=l.split(/\||←/).map(s=>s.trim()).filter(Boolean);return{q:p[0],a:p[1],w:p.slice(2)}};
+const bank=Array.from({length:10},(_,i)=>SAMPLES.filter((_,n)=>n%10==i).map(parse));
+function load(text){
+  const b=Array.from({length:10},()=>[]);let s=0,n=0;
+  for(const line of text.split('\n')){
+    const m=line.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/^\s*#?\s*(?:ال)?مرحلة\s*(\d+)/);
+    if(m){s=Math.min(9,Math.max(0,m[1]-1));continue}
+    const o=parse(line);
+    if(o.a&&b[s].length<50){b[s].push(o);n++}
+  }
+  b.forEach((st,i)=>{if(st.length)bank[i]=st});
+  return n;
+}
+try{load(localStorage.getItem('digBank')||'')}catch(e){}
+
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
+let ac,mute=false,stage=0,lives=3,score=0,gems=0,time=0,state='menu';
+let G=[],W=9,H=11,me={x:1,y:0,px:1,py:0,dir:1},queue=[],total=0,parts=[],held=null,next=null,last=0,rock=null,shake=0,cam=0,S=40,ox=0;
+
+function tone(f,d,type='sine',delay=0,v=.15){
+  if(mute||!ac)return;
+  const o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime+delay;
+  o.type=type;o.frequency.value=f;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(a).connect(ac.destination);o.start(t);o.stop(t+d);
+}
+function noise(d,f,v){
+  if(mute||!ac)return;
+  const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),x=b.getChannelData(0);
+  x.forEach((_,i)=>x[i]=(Math.random()*2-1)*(1-i/x.length));
+  const s=ac.createBufferSource(),l=ac.createBiquadFilter(),a=ac.createGain();
+  s.buffer=b;l.type='lowpass';l.frequency.value=f;a.gain.value=v;s.connect(l).connect(a).connect(ac.destination);s.start();
+}
+const chime=()=>[660,880,1100,1320].forEach((f,i)=>tone(f,.3,'triangle',i*.08));
+function unlock(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}
+addEventListener('pointerdown',unlock);addEventListener('keydown',unlock);
+
+function modal(html,buttons=[]){
+  $('box').innerHTML=html;$('modal').style.display='flex';
+  buttons.forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{unlock();tone(500,.07);fn(b)};$('box').append(b)});
+}
+const close=()=>{$('modal').style.display='none';state='play'};
+function hud(){
+  $('hud').innerHTML=`<span>المرحلة ${stage+1}/10</span><span>السؤال ${total-queue.length}/${total}</span><span>💎 ${gems}</span><span>⭐ ${score}</span><span>${'❤️'.repeat(lives)}</span><span>⏱ ${time}</span><button onclick="pause()">⏸ إيقاف</button><button onclick="mute=!mute;hud()">${mute?'🔇':'🔊'}</button><button onclick="importer()">📥 الأسئلة</button>`;
+}
+function intro(){
+  state='menu';
+  modal('<h1>لعبة حفار<br>اللغة العربية</h1><canvas id="cover" width="680" height="480" style="width:100%;max-width:340px;border-radius:16px"></canvas>',[['الإرشادات',help]]);
+}
+function cover(){
+  const e=$('cover');if(!e)return;
+  const c=e.getContext('2d'),t=performance.now()/1000;
+  c.fillStyle='#0d0805';c.fillRect(0,0,680,480);
+  for(let i=0;i<90;i++){c.fillStyle=i%2?'#3a2412':'#22150a';c.fillRect(i*97%680,i*53%480,9,7)}
+  door(c,30,90,310);
+  for(let i=0;i<14;i++){c.fillStyle=i%2?'#8d4a35':'#a35a40';c.fillRect(i%7*52+(i>6?26:0),400+(i>6?34:0),48,30)}
+  digger(c,65,165+Math.sin(t*2)*6,250,1);
+  gem(c,360,110+Math.sin(t*1.6)*10,300);
+}
+function help(){
+  modal('<h1>الإرشادات</h1><p>⛏️ تحرّك بالأسهم أو WASD، أو اسحب بإصبعك، أو المس المربع المجاور، أو استخدم الأزرار.<br>💎 اذهب إلى الماسة وأجب عن السؤال.<br>✅ الإجابة الصحيحة: تأخذ الماسة و10 نقاط.<br>🪨 الإجابة الخاطئة: تسقط صخرة وتفقد قلبًا من 3 قلوب.<br>🏆 أجب عن كل الأسئلة لتنتقل إلى المرحلة التالية.</p>',[['بدء اللعب',()=>{lives=3;score=gems=time=0;start(0)}]]);
+}
+function start(n){
+  stage=n;lives=3;queue=[...bank[n]].sort(()=>Math.random()-.5);total=queue.length;
+  H=Math.max(11,Math.ceil(total*3/W));
+  G=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>x%2&&y%2&&Math.random()<.6?2:1));
+  G[0][0]=5;G[0][1]=0;
+  for(let k=0;k<total;){const x=Math.random()*W|0,y=1+(Math.random()*(H-1)|0);if(G[y][x]==1){G[y][x]=3;k++}}
+  me={x:1,y:0,px:1,py:0,dir:1};rock=null;parts=[];cam=0;held=next=null;close();hud();
+}
+function move(dx,dy){
+  if(state!='play')return;
+  if(Math.hypot(me.x-me.px,me.y-me.py)>.01){next=[dx,dy];return}
+  if(dx)me.dir=dx;
+  const x=me.x+dx,y=me.y+dy,c=G[y]?.[x];
+  if(c===undefined||c==5)return;
+  if(c==2){tone(90,.12,'square');shake=5;held=null;return}
+  if(c==3)return ask(x,y);
+  if(c==1){noise(.14,900,.5);G[y][x]=0;burst(x,y,'#b8864b')}else tone(200,.05);
+  me.x=x;me.y=y;
+}
+function ask(x,y){
+  state='ask';held=next=null;
+  const q=queue[0];
+  let w=q.w.length?q.w:[...new Set(bank[stage].concat(bank.flat()).map(o=>o.a))].filter(a=>a!=q.a).slice(0,2);
+  const opts=[q.a,...w.slice(0,3)].sort(()=>Math.random()-.5);
+  let done=false;
+  modal('<p id="qt" style="font-size:23px;font-weight:bold"></p>',opts.map(t=>[t,b=>{
+    if(done)return;done=true;
+    if(t==q.a){
+      b.className='ok';chime();queue.shift();gems++;score+=10;G[y][x]=0;me.x=x;me.y=y;burst(x,y,'#9fe8ff');hud();
+      setTimeout(()=>queue.length?close():win(),800);
+    }else{
+      b.className='no';
+      setTimeout(()=>{$('modal').style.display='none';rock={t:0,q}},500);
+    }
+  }]));
+  $('qt').textContent=q.q;
+}
+function crash(){
+  const q=rock.q;lives--;shake=18;noise(.5,250,1);tone(70,.4,'square');tone(220,.3,'sawtooth',.15);burst(me.x,me.y,'#999');
+  queue.push(queue.shift());hud();
+  setTimeout(()=>{
+    modal('<h1>🪨 حاول مرة أخرى</h1><p id="qt"></p><p id="an" style="color:#7dff91;font-size:22px"></p>',[lives?['متابعة',()=>{rock=null;close()}]:['أعد المرحلة',()=>{lives=3;start(stage)}]]);
+    $('qt').textContent=q.q;$('an').textContent='الإجابة الصحيحة: '+q.a;
+  },900);
+}
+function win(){
+  state='menu';[523,659,784,1046,784,1046].forEach((f,i)=>tone(f,.22,'square',i*.13,.08));
+  const last=stage==9;
+  modal(`<h1>🎉 أحسنت!</h1><p>${last?'أنهيت كل المراحل':'أنهيت المرحلة '+(stage+1)}<br>نقاطك: ${score}</p>`,[last?['العب من جديد',intro]:['المرحلة التالية',()=>start(stage+1)]]);
+}
+function pause(){if(state=='play'){state='pause';modal('<h1>إيقاف مؤقت</h1>',[['متابعة',close],['الشاشة الرئيسية',intro]])}}
+function importer(){
+  if(state=='ask'||rock)return;
+  const back=state;state='pause';
+  modal('<h1>بنك الأسئلة</h1><p>اكتب «مرحلة 1» ثم سؤالًا في كل سطر:<br>السؤال | الصحيحة | خطأ | خطأ<br>أو: السؤال ← الإجابة</p><input type="file" id="f" accept=".txt,.csv"><textarea id="t"></textarea>',[['حفظ الأسئلة',()=>{
+    const n=load($('t').value);
+    if(!n)return alert('لم أجد أسئلة بهذه الصيغة');
+    try{localStorage.setItem('digBank',$('t').value)}catch(e){}
+    alert('تم تحميل '+n+' سؤالًا');intro();
+  }],['إغلاق',()=>back=='play'?close():intro()]]);
+  $('f').onchange=async e=>$('t').value=await e.target.files[0].text();
+}
+
+function poly(c,color,pts){c.fillStyle=color;c.beginPath();pts.forEach(p=>c.lineTo(...p));c.fill()}
+function ball(c,x,y,r,a,b){const q=c.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);q.addColorStop(0,a);q.addColorStop(1,b);c.fillStyle=q;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+function door(c,x,y,s){
+  ball(c,x+s/2,y+s*.45,s*.48,'#c9cdd2','#53575c');c.fillStyle='#64686d';c.fillRect(x+s*.02,y+s*.45,s*.96,s*.55);
+  c.fillStyle='#7a461f';c.beginPath();c.arc(x+s/2,y+s*.5,s*.3,Math.PI,0);c.lineTo(x+s*.8,y+s);c.lineTo(x+s*.2,y+s);c.fill();
+  ball(c,x+s*.67,y+s*.7,s*.05,'#ffe27a','#a5650a');
+}
+function gem(c,x,y,s){
+  const p=(a,b)=>[x+a*s,y+b*s];
+  c.shadowColor='#6fdcff';c.shadowBlur=s*.3;
+  poly(c,'#2f9fe8',[p(.1,.35),p(.3,.12),p(.7,.12),p(.9,.35),p(.5,.9)]);c.shadowBlur=0;
+  poly(c,'#bdf1ff',[p(.3,.12),p(.7,.12),p(.62,.35),p(.38,.35)]);
+  poly(c,'#6fcaff',[p(.1,.35),p(.38,.35),p(.5,.9)]);
+  poly(c,'#1670bd',[p(.62,.35),p(.9,.35),p(.5,.9)]);
+  const t=performance.now()/250+x,r=s*.1*Math.abs(Math.sin(t));
+  poly(c,'#fff',[p(.28,.25),[x+s*.28+r/4,y+s*.25-r/4],[x+s*.28+r,y+s*.25],[x+s*.28+r/4,y+s*.25+r/4],[x+s*.28,y+s*.25+r],[x+s*.28-r,y+s*.25]]);
+}
+// حفار أصلي: قطرة صفراء بخوذة ومصباح
+function digger(c,x,y,s,dir){
+  const b=Math.sin(performance.now()/180)*s*.025,cx=x+s/2;
+  ball(c,cx,y+s*.6+b,s*.36,'#fff07a','#e29a00');
+  for(const e of[-1,1]){
+    ball(c,cx+e*s*.3,y+s*.93,s*.09,'#c87b35','#6b3a12');
+    ball(c,cx+e*s*.13,y+s*.54+b,s*.11,'#fff','#d5d5d5');
+    ball(c,cx+e*s*.13+dir*s*.035,y+s*.55+b,s*.05,'#555','#000');
+  }
+  c.strokeStyle='#5a2d00';c.lineWidth=s*.035;c.beginPath();c.arc(cx,y+s*.68+b,s*.11,.3,2.8);c.stroke();
+  c.fillStyle='#e8452c';c.beginPath();c.arc(cx,y+s*.36+b,s*.3,Math.PI,0);c.fill();
+  c.fillRect(cx-s*.36,y+s*.34+b,s*.72,s*.07);
+  ball(c,cx,y+s*.2+b,s*.09,'#fff','#ffd23a');
+}
+function burst(x,y,color){for(let i=0;i<14;i++)parts.push({x:x+.5,y:y+.5,vx:(Math.random()-.5)*.14,vy:-Math.random()*.12,l:30,color})}
+function draw(){
+  requestAnimationFrame(draw);
+  const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;
+  if(cv.width!=Math.round(w*r)||cv.height!=Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+  g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+  if(!G.length)return;
+  S=Math.min(w/W,h/8);ox=(w-S*W)/2;
+  const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
+  const vx=me.x-me.px,vy=me.y-me.py,dist=Math.hypot(vx,vy),step=6.5*dt;
+  if(dist<=step){me.px=me.x;me.py=me.y;const n=held||next;next=null;if(n)move(...n)}
+  else{me.px+=vx/dist*step;me.py+=vy/dist*step}
+  cover();
+  const rows=h/S;cam+=(Math.max(0,Math.min(H-rows,me.py-rows/2))-cam)*(1-Math.exp(-6*dt));
+  g.save();g.translate(ox+(Math.random()-.5)*shake,-cam*S+(Math.random()-.5)*shake);shake*=.9;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const X=x*S,Y=y*S,c=G[y][x],d=S*.12;
+    g.fillStyle='#1b0f07';g.fillRect(X,Y,S+1,S+1);
+    if(c==1){
+      g.fillStyle='#4a2a12';g.fillRect(X,Y,S,S);
+      g.fillStyle='#8a5a2b';g.fillRect(X,Y,S-d/2,S-d);
+      g.fillStyle='#ad7a42';g.fillRect(X,Y,S-d/2,d/2);
+      for(let k=1;k<9;k++){g.fillStyle=k%2?'#5e3818':'#b98a50';g.fillRect(X+(x*37+k*29+y*11)%80/100*S,Y+(y*53+k*17+x*7)%75/100*S,S*.07,S*.06)}
+    }
+    if(c==2)ball(g,X+S/2,Y+S/2,S*.46,'#d0d3d6','#43474c');
+    if(c==3)gem(g,X,Y,S);
+    if(c==5)door(g,X,Y,S);
+  }
+  const sq=Math.hypot(me.x-me.px,me.y-me.py)>.01?Math.sin(now/55)*.07:0;
+  g.save();g.translate((me.px+.5)*S,(me.py+1)*S);g.scale(1+sq,1-sq);digger(g,-S/2,-S,S,me.dir);g.restore();
+  if(rock){
+    rock.t+=.045;
+    const t=Math.min(1,rock.t);
+    ball(g,(me.x+.5)*S,(me.y+.25-4*(1-t*t))*S,S*.48,'#d0d3d6','#3b3f44');
+    if(rock.t>=1&&!rock.hit){rock.hit=1;crash()}
+  }
+  parts=parts.filter(p=>p.l-->0);
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.008;g.fillStyle=p.color;g.fillRect(p.x*S,p.y*S,S*.08,S*.08)}
+  g.restore();
+}
+const KEYS={ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0]};
+addEventListener('keydown',e=>{const k=KEYS[e.code];if(k&&state=='play'){e.preventDefault();if(!e.repeat){held=k;move(...k)}}});
+const stop=()=>held=null;
+['keyup','pointerup','pointercancel','blur'].forEach(t=>addEventListener(t,stop));
+document.querySelectorAll('[data-d]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();b.releasePointerCapture(e.pointerId);held=b.dataset.d.split(',').map(Number);move(...held)});
+let down,swiped;
+cv.onpointermove=e=>{
+  if(!down)return;
+  const dx=e.clientX-down[0],dy=e.clientY-down[1];
+  if(Math.hypot(dx,dy)<25)return;
+  held=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];
+  down=[e.clientX,e.clientY];swiped=true;move(...held);
+};
+cv.onpointercancel=()=>down=null;
+cv.onpointerdown=e=>{down=[e.clientX,e.clientY];swiped=false};
+cv.onpointerup=e=>{
+  if(!down)return;
+  down=null;
+  if(swiped)return;
+  const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left-ox)/S),y=Math.floor((e.clientY-r.top)/S+cam);
+  if(Math.abs(x-me.x)+Math.abs(y-me.y)==1)move(x-me.x,y-me.y);
+};
+setInterval(()=>{if(state=='play'&&!rock){time++;hud()}},1000);
+start(0);intro();hud();draw();
+</script>
+</body>
+</html>
